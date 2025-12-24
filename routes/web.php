@@ -195,7 +195,7 @@ Route::get('/admin/prestamos',
 // Crear
 Route::get('/admin/prestamos/create', 
            [App\Http\Controllers\PrestamoController::class, 'create'])->name('admin.prestamos.create')->middleware('auth');
-Route::post('/admin/prestamos/create', 
+Route::post('/admin/prestamos', 
            [App\Http\Controllers\PrestamoController::class, 'store'])->name('admin.prestamos.store')->middleware('auth');
 
 // Crear Calculadora
@@ -222,3 +222,53 @@ Route::put('/admin/prestamos/{id}',
 // Eliminar
 Route::delete('/admin/prestamos/{id}', 
            [App\Http\Controllers\PrestamoController::class, 'destroy'])->name('admin.prestamos.destroy')->middleware('auth');
+
+
+//=========================================================================================
+// RUTAS MODULO :: Pagos ::
+// Lista de pagos (con filtros AJAX)
+Route::get('/admin/pagos', 
+           [App\Http\Controllers\PagoController::class, 'index'])->name('admin.pagos.index')->middleware('auth');
+// CRUD Configuraciones Pago
+// Crear
+// Route::get('/admin/pagos/create', 
+//            [App\Http\Controllers\PagoController::class, 'create'])->name('admin.pagos.create')->middleware('auth');
+// Route::post('/admin/pagos/create', 
+//            [App\Http\Controllers\PagoController::class, 'store'])->name('admin.pagos.store')->middleware('auth');
+
+// Leer - Ver detalle de un pago específico
+Route::get('/admin/pagos/{id}', 
+           [App\Http\Controllers\PagoController::class, 'show'])->name('admin.pagos.show')->middleware('auth');
+// Actualiza
+Route::get('/admin/pagos/{id}/edit', 
+           [App\Http\Controllers\PagoController::class, 'edit'])->name('admin.pagos.edit')->middleware('auth');
+Route::put('/admin/pagos/{id}', 
+           [App\Http\Controllers\PagoController::class, 'update'])->name('admin.pagos.update')->middleware('auth');
+// Eliminar
+Route::delete('/admin/pagos/{id}', 
+           [App\Http\Controllers\PagoController::class, 'destroy'])->name('admin.pagos.destroy')->middleware('auth');
+
+//--------------------------------------------------
+// Formulario para registrar pago de una cuota específica
+Route::get('/admin/prestamos/{prestamo_id}/pagos/{pago_id}/create', 
+    [App\Http\Controllers\PagoController::class, 'create'])
+    ->name('admin.pagos.create')
+    ->middleware('auth');
+
+// Guardar el registro del pago
+Route::post('/admin/prestamos/{prestamo_id}/pagos/{pago_id}', 
+    [App\Http\Controllers\PagoController::class, 'store'])
+    ->name('admin.pagos.store')
+    ->middleware('auth');
+
+// Ver/Imprimir comprobante de pago
+Route::get('/admin/pagos/{id}/comprobante', 
+    [App\Http\Controllers\PagoController::class, 'comprobante'])
+    ->name('admin.pagos.comprobante')
+    ->middleware('auth');
+
+// Anular un pago realizado
+Route::post('/admin/pagos/{id}/anular', 
+    [App\Http\Controllers\PagoController::class, 'anular'])
+    ->name('admin.pagos.anular')
+    ->middleware('auth');

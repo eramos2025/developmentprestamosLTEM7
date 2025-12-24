@@ -27,10 +27,13 @@
        <thead>
         <tr class="thead-dark">
             <th>Nro</th>
-            <th>Nro Documento</th>
-            <th>Nombres y Apellidos</th>
-            <th>Email</th>
-            <th>Teféfono</th>
+            <th>Inversionista</th>
+            <th>Empresario</th>
+            <th>Tipo Préstamo</th>
+            <th>Monto</th>
+            <th>Cuotas</th>
+            <th>Fecha Desembolso</th>
+            <th>Estado</th>
             <th>Accion</th>
         </tr>
        </thead>
@@ -41,10 +44,25 @@
     @foreach ($prestamos as $prestamo)
         <tr>
             <td>{{ $contador++}} </td>
-            <td>{{ $prestamo->nro_documento }} </td>
-            <td>{{ $prestamo->nombre }} {{ $prestamo->apellido }} </td>
-            <td>{{ $prestamo->email }} </td>
-            <td>{{ $prestamo->telefono }} </td>
+            <td>{{ $prestamo->inversionista->nombre_completo }} </td>
+            <td>{{ $prestamo->cliente->nombre_completo }} </td>
+            <td>
+                <strong>{{ $prestamo->tipoPrestamo->metodo_calculo }}</strong>
+                <br>
+                <small class="text-muted">{{  $prestamo->tipoPrestamo->nombre }}</small>
+            </td>
+            <td class="text-right">
+                <strong>S/ {{ number_format($prestamo->monto_prestamo, 2) }}</strong>
+                <br>
+                <small class="text-muted">Total: S/ {{ number_format($prestamo->monto_prestamo_total, 2) }}</small>
+            </td>
+            <td class="text-center">
+                {{ $prestamo->nro_total_cuotas }}
+                <br>
+                <small class="text-muted">{{ $prestamo->frecuencia_nombre }}</small>
+            </td>
+            <td>{{ $prestamo->fecha_desembolso->format('d/m/Y') }}</td>
+            <td class="text-center">{!! $prestamo->estado_badge !!}</td>
             <!-- Botones de Acciones CRUD ... -->
             <td>
                 <div class="btn-group" role="group" aria-label="Basic example">

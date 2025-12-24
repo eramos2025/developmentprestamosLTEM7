@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Cliente;
 use App\Observers\ClienteObserver;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Pagination\Paginator;
 
 
 class AppServiceProvider extends ServiceProvider
@@ -22,6 +23,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // AGREGAR ESTA LÍNEA 
+        Paginator::useBootstrap();
+
         // Registrar el Observer
         Cliente::observe(ClienteObserver::class);
     }

@@ -1,15 +1,18 @@
 @extends('adminlte::page')
 
 @section('content_header')
-    <h4>Nuevo Préstamo</h4>
+    <h4>Calculadora</h4>
 @stop
 
 @section('content')
 
-<form action="{{ url('admin/prestamos') }}" method="POST" enctype="multipart/form-data">
-    @csrf
-
+{{-- <form action="{{ url('admin/prestamos/create') }}" method="POST" enctype="multipart/form-data">  --}}
+    <form action="{{ route('admin.prestamos.store') }}" >
+    
+    
     {{-- Card: Datos del Cliente e Inversionista --}}
+
+    {{--  
     <div class="row">
         <div class="col-md-12">
             <div class="card card-primary">
@@ -19,10 +22,10 @@
 
                 <div class="card-body">
                     <div class="row">
-                        {{-- COLUMNA CLIENTE --}}
+                        // COLUMNA CLIENTE 
                         <div class="col-md-6">
                             <div class="border border-info rounded p-3">
-                                {{-- Buscador Cliente --}}
+                                // Buscador Cliente 
                                 <div class="form-group">
                                     <label for="cliente_id">
                                         <i class="fas fa-id-card"></i> Búsqueda del Empresario <span class="text-danger">*</span>
@@ -40,7 +43,7 @@
                                     @enderror
                                 </div>
 
-                                {{-- Información del Cliente --}}
+                                // Información del Cliente 
                                 <div id="contenido_cliente" style="display: none;">
                                     <div class="alert alert-info mb-3" style="background-color: #17a2b8; color: white; border: none;">
                                         <i class="fas fa-info-circle"></i> <strong>Cliente seleccionado</strong>
@@ -78,10 +81,10 @@
                             </div>
                         </div>
 
-                        {{-- COLUMNA INVERSIONISTA --}}
+                        // COLUMNA INVERSIONISTA 
                         <div class="col-md-6">
                             <div class="border border-info rounded p-3">
-                                {{-- Buscador Inversionista --}}
+                                // Buscador Inversionista 
                                 <div class="form-group">
                                     <label for="inversionista_id">
                                         <i class="fas fa-hand-holding-usd"></i> Búsqueda del Inversionista <span class="text-danger">*</span>
@@ -99,7 +102,7 @@
                                     @enderror
                                 </div>
 
-                                {{-- Información del Inversionista --}}
+                                // -- Información del Inversionista -- 
                                 <div id="contenido_inversionista" style="display: none;">
                                     <div class="alert alert-info mb-3" style="background-color: #17a2b8; color: white; border: none;">
                                         <i class="fas fa-info-circle"></i> <strong>Inversionista seleccionado</strong>
@@ -142,6 +145,8 @@
         </div>
     </div>
 
+    --}}
+
     {{-- Preloader elegante --}}
     <div id="loading_overlay" style="display: none;">
         <div class="overlay-content">
@@ -157,7 +162,7 @@
     {{-- Card: Datos del Préstamo --}}
     <div class="row">
         <div class="col-md-12">
-            <div class="card card-success">
+            <div class="card card-info">
                 <div class="card-header">
                     <h3 class="card-title">Datos del préstamo</h3>
                 </div>
@@ -274,15 +279,15 @@
 
                         <div class="col-md-2">
                             <div class="form-group">
-                                <label for="fecha_prestamo">Fecha del Préstamo <span class="text-danger">*</span></label>
+                                <label for="fecha_desembolso">Fecha del Préstamo <span class="text-danger">*</span></label>
                                 <div class="input-group">
                                     <div class="input-group-prepend">
                                         <span class="input-group-text"><i class="fas fa-calendar"></i></span>
                                     </div>
-                                    <input type="date" class="form-control" name="fecha_prestamo" 
-                                           id="fecha_prestamo" value="{{date('Y-m-d')}}" required>
+                                    <input type="date" class="form-control" name="fecha_desembolso" 
+                                           id="fecha_desembolso" value="{{date('Y-m-d')}}" required>
                                 </div>
-                                @error('fecha_prestamo')
+                                @error('fecha_desembolso')
                                     <small class="text-danger">{{ $message }}</small>
                                 @enderror
                             </div>
@@ -415,15 +420,16 @@
     </div>
 
     {{-- Botones de Acción --}}
+    {{-- 
     <div class="row">
         <div class="col-md-12">
             <div class="card">
                 <div class="card-body">
                     <div class="text-center">
-                        <button type="submit" class="btn btn-primary btn-lg">
+                        <button type="submit" class="btn btn-primary btn-lg disabled">
                             <i class="fas fa-save"></i> Registrar Préstamo
                         </button>
-                        <a href="{{ url('admin/prestamos') }}" class="btn btn-secondary btn-lg">
+                        <a href="{{ url('admin/prestamos') }}" class="btn btn-secondary btn-lg disabled">
                             <i class="fas fa-times"></i> Cancelar
                         </a>
                     </div>
@@ -431,6 +437,7 @@
             </div>
         </div>
     </div>
+     --}}
 </form>
 
 @stop
@@ -728,7 +735,7 @@
                 const tasaInteres = parseFloat($('#tasa_interes').val());
                 const frecuenciaPago = $('#frecuencia_pago').val();
 
-                const fechaDesembolso = $('#fecha_prestamo').val();
+                const fechaDesembolso = $('#fecha_desembolso').val();
                 //const fechaDesembolsoString = $('#fecha_prestamo').val();
                 //const fechaDesembolso = new Date(fechaDesembolsoString);
 
@@ -768,6 +775,7 @@
                 $(this.btnCalcularId).prop('disabled', true)
                     .html('<i class="fas fa-spinner fa-spin"></i> Calculando...');
 
+
                 // AJAX
                 $.ajax({
                     url: "{{ route('admin.prestamos.calcular') }}",
@@ -781,7 +789,7 @@
                         nro_cuotas: nroCuotas,
                         tasa_interes: tasaInteres,
                         frecuencia_pago: frecuenciaPago,
-                        fecha_prestamo: fechaDesembolso
+                        fecha_desembolso: fechaDesembolso
                     },
                     success: (response) => this.onSuccess(response),
                     error: (xhr, status, error) => this.onError(xhr, status, error)
@@ -1359,7 +1367,7 @@
         let frecuencia      = document.getElementById('frecuencia_pago').value;
         let montoPrestado   = document.getElementById('monto_prestamo').value;        
         let tasa            = document.getElementById('tasa_interes').value;
-        let desembolso      = document.getElementById('fecha_prestamo').value;        
+        let desembolso      = document.getElementById('fecha_desembolso').value;        
         let nroCuotas       = document.getElementById('nro_total_cuotas').value;        
         let observaciones   = document.getElementById('observaciones').value;        
 

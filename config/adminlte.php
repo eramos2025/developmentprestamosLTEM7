@@ -411,6 +411,16 @@ return [
             ],    
         ],
         [
+            'text' => 'Pagos',
+            'icon' => 'fas fa-money-bill',
+            'submenu' => [
+                [
+                    'text' => 'Listado de Pagos',
+                    'url' => 'admin/pagos',
+                ],
+            ],    
+        ],
+        [
             'text' => 'Calculadora',
             'url' => 'admin/prestamos/calculadora',
             'icon' => 'fas fa-calculator',

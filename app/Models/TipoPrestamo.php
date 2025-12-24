@@ -266,7 +266,7 @@ class TipoPrestamo extends Model
                     'saldo_final' => round($nuevoSaldo, 2),
                 ];
             }
-        } else {
+        } elseif  ($tipoPrestamo === 'Cuota Americano') {
 
             // Método Americano
             $interesPeriodo = $montoPrestamo * $tasaPeriodo;
@@ -286,7 +286,8 @@ class TipoPrestamo extends Model
                         'ganancia' => round($interesPeriodo * ($tasaGanancia/100), 2),
                         'residual' => round($interesPeriodo * ($tasaResidual/100), 2),
                         'amortizacion' => 0,
-                        'saldo_inicial' => $montoPrestamo,
+                        'saldo_inicial' => round($montoPrestamo, 2),
+                        'saldo_final' => round($montoPrestamo, 2), // ⭐ AGREGADO - El capital permanece igual
                     ];
                 } else {
                     // Calcular fecha de pago según frecuencia
@@ -299,8 +300,11 @@ class TipoPrestamo extends Model
                         'interes' => round($interesPeriodo, 2),
                         'ganancia' => round(($montoPrestamo + $interesPeriodo) * ($tasaGanancia/100), 2),
                         'residual' => round(($montoPrestamo + $interesPeriodo) * ($tasaResidual/100), 2),
-                        'amortizacion' => $montoPrestamo,
-                        'saldo_inicial' => 0,
+                        //'amortizacion' => $montoPrestamo,
+                        //'saldo_inicial' => 0,
+                        'amortizacion' => round($montoPrestamo, 2),
+                        'saldo_inicial' => round($montoPrestamo, 2),
+                        'saldo_final' => 0, // ⭐ AGREGADO - Última cuota, saldo queda en 0
                     ];
                 }
             }
