@@ -27,6 +27,7 @@
        <thead>
         <tr class="thead-dark">
             <th>Nro</th>
+            <th>Código</th>
             <th>Inversionista</th>
             <th>Empresario</th>
             <th>Tipo Préstamo</th>
@@ -44,6 +45,7 @@
     @foreach ($prestamos as $prestamo)
         <tr>
             <td>{{ $contador++}} </td>
+            <td>{{ $prestamo->codigo }} </td>
             <td>{{ $prestamo->inversionista->nombre_completo }} </td>
             <td>{{ $prestamo->cliente->nombre_completo }} </td>
             <td>
@@ -80,10 +82,19 @@
                     <form action="{{ url('/admin/prestamos/'.$prestamo->id) }}" method="POST" id="miFormulario{{ $prestamo->id }}">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="btn btn-danger btn-sm" onclick="preguntar{{ $prestamo->id }}(event)">
-                            <i class="fa fa-trash"></i>
+                        <button type="submit" 
+                                class="btn btn-sm {{ in_array($prestamo->estado, ['rechazado', 'aprobado']) ? 'btn-secondary disabled' : 'btn-danger' }}"
+                                {{ in_array($prestamo->estado, ['rechazado', 'aprobado']) ? 'disabled' : '' }}
+                                onclick="preguntar{{ $prestamo->id }}(event)">
+                            @if( in_array($prestamo->estado, ['rechazado', 'aprobado']) ) 
+                                <i class="fa fa-trash"></i> {{-- <i class="fas fa-lock"></i> --}}
+                            @else
+                                <i class="fa fa-trash"></i>
+                            @endif
                         </button>
+
                     </form>
+
                 </div>
 
                 <script>

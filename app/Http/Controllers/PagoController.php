@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
+use App\Models\PagoArchivo;
+use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
 
 
@@ -26,6 +28,12 @@ class PagoController extends Controller
             ]);
 
             $query = Pago::with(['prestamo.cliente', 'prestamo.inversionista', 'usuarioModifico']);
+
+            // ⭐ FILTRO PERMANENTE: Solo mostrar pagos de préstamos que pueden recibir pagos
+            $query->whereHas('prestamo', function($q) {
+                $q->whereIn('estado', ['aprobado', 'activo', 'moroso']);
+            });
+            Log::info('✓ Filtro aplicado: Solo préstamos en estado aprobado/activo/moroso');
 
             // Filtro por préstamo
             if ($request->filled('prestamo_id')) {
@@ -102,16 +110,35 @@ class PagoController extends Controller
             }
 
             // Vista normal
-            $prestamos = Prestamo::with('cliente')->orderBy('id', 'desc')->get();
+            // ⭐ Solo cargar préstamos que pueden recibir pagos para el filtro
+            $prestamos = Prestamo::with('cliente')
+                ->whereIn('estado', ['aprobado', 'activo', 'moroso'])
+                ->orderBy('id', 'desc')
+                ->get();
 
-            // Estadísticas para las tarjetas
+            // Estadísticas para las tarjetas (solo de préstamos aprobados/activos)
             $estadisticas = [
-                'pendientes' => Pago::where('estado', 'pendiente')->count(),
-                'pagados' => Pago::where('estado', 'pagado')->count(),
-                'vencidos' => Pago::where('estado', 'pendiente')
-                                  ->where('fecha_programada', '<', now()->toDateString())
-                                  ->count(),
-                'total_cobrado' => Pago::where('estado', 'pagado')->sum('monto_pagado'),
+                'pendientes' => Pago::whereHas('prestamo', function($q) {
+                                    $q->whereIn('estado', ['aprobado', 'activo', 'moroso']);
+                                })
+                                ->where('estado', 'pendiente')
+                                ->count(),
+                'pagados' => Pago::whereHas('prestamo', function($q) {
+                                $q->whereIn('estado', ['aprobado', 'activo', 'moroso']);
+                            })
+                            ->where('estado', 'pagado')
+                            ->count(),
+                'vencidos' => Pago::whereHas('prestamo', function($q) {
+                                $q->whereIn('estado', ['aprobado', 'activo', 'moroso']);
+                            })
+                            ->where('estado', 'pendiente')
+                            ->where('fecha_programada', '<', now()->toDateString())
+                            ->count(),
+                'total_cobrado' => Pago::whereHas('prestamo', function($q) {
+                                    $q->whereIn('estado', ['aprobado', 'activo', 'moroso']);
+                                })
+                                ->where('estado', 'pagado')
+                                ->sum('monto_pagado'),
             ];
 
             return view('admin.pagos.index', compact('pagos', 'prestamos', 'estadisticas'));
@@ -146,6 +173,20 @@ class PagoController extends Controller
             ]);
 
             $prestamo = Prestamo::with(['cliente', 'inversionista'])->findOrFail($prestamoId);
+
+            // ⭐ VALIDACIÓN: Verificar que el préstamo pueda recibir pagos
+            if (!$prestamo->puedeRecibirPagos()) {
+                Log::warning('Intento de registrar pago en préstamo no aprobado/activo', [
+                    'prestamo_id' => $prestamo->id,
+                    'estado' => $prestamo->estado,
+                    'usuario_id' => Auth::id(),
+                ]);
+
+                return redirect()
+                    ->route('admin.prestamos.show', $prestamo->id)
+                    ->with('error', $prestamo->mensaje_bloqueo);
+            }
+
             $pago = Pago::where('prestamo_id', $prestamoId)
                        ->where('id', $pagoId)
                        ->firstOrFail();
@@ -175,7 +216,7 @@ class PagoController extends Controller
     }
 
     /**
-     * Registrar un pago
+     * Registrar pago de una cuota
      */
     public function store(Request $request, $prestamoId, $pagoId)
     {
@@ -183,9 +224,10 @@ class PagoController extends Controller
             'prestamo_id' => $prestamoId,
             'pago_id' => $pagoId,
             'datos' => $request->all(),
+            'tiene_archivos' => $request->hasFile('archivos'),
         ]);
 
-        // Validación
+        // ⭐⭐⭐ VALIDACIÓN (incluye validación de archivos) ⭐⭐⭐
         $validator = Validator::make($request->all(), [
             'tipo_pago' => 'required|in:completo,parcial',
             'monto_pagado' => 'required|numeric|min:0',
@@ -193,6 +235,19 @@ class PagoController extends Controller
             'fecha_pagada' => 'required|date',
             'nro_comprobante' => 'nullable|string|max:100',
             'observaciones' => 'nullable|string|max:500',
+            // ⭐ VALIDACIÓN DE ARCHIVOS (AGREGADO)
+            'archivos' => 'nullable|array|max:10',
+            'archivos.*' => 'file|mimes:jpg,jpeg,png,pdf,doc,docx,xls,xlsx|max:5120',
+        ], [
+            'tipo_pago.required' => 'El tipo de pago es obligatorio',
+            'monto_pagado.required' => 'El monto pagado es obligatorio',
+            'metodo_pago.required' => 'El método de pago es obligatorio',
+            'fecha_pagada.required' => 'La fecha de pago es obligatoria',
+            // ⭐ MENSAJES DE VALIDACIÓN DE ARCHIVOS (AGREGADO)
+            'archivos.max' => 'Puedes subir máximo 10 archivos.',
+            'archivos.*.file' => 'Debes subir archivos válidos.',
+            'archivos.*.mimes' => 'Solo se permiten archivos JPG, PNG, PDF, Word y Excel.',
+            'archivos.*.max' => 'Cada archivo no puede superar los 5MB.',
         ]);
 
         if ($validator->fails()) {
@@ -202,13 +257,30 @@ class PagoController extends Controller
                 ->withInput();
         }
 
+        Log::info('✓ Validación exitosa');
+
         DB::beginTransaction();
         try {
             $prestamo = Prestamo::findOrFail($prestamoId);
+
+            // ⭐ VALIDACIÓN: Verificar que el préstamo pueda recibir pagos
+            if (!$prestamo->puedeRecibirPagos()) {
+                DB::rollBack();
+                Log::warning('Intento de registrar pago en préstamo no aprobado/activo', [
+                    'prestamo_id' => $prestamo->id,
+                    'estado' => $prestamo->estado,
+                    'usuario_id' => Auth::id(),
+                ]);
+
+                return redirect()
+                    ->route('admin.prestamos.show', $prestamo->id)
+                    ->with('error', $prestamo->mensaje_bloqueo);
+            }
+
             $pago = Pago::where('prestamo_id', $prestamoId)
-                       ->where('id', $pagoId)
-                       ->lockForUpdate()
-                       ->firstOrFail();
+                    ->where('id', $pagoId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
             // Verificar que no esté pagado
             if ($pago->estado === 'pagado') {
@@ -256,12 +328,74 @@ class PagoController extends Controller
             $pago->fecha_pagada = Carbon::parse($request->fecha_pagada);
             $pago->save();
 
-            Log::info('✓ Pago registrado exitosamente');
+            Log::info('✓ Pago registrado exitosamente', [
+                'pago_id' => $pago->id,
+                'monto_pagado' => $pago->monto_pagado,
+                'estado' => $pago->estado,
+            ]);
+
+            // ⭐⭐⭐ PROCESAR ARCHIVOS MÚLTIPLES (NUEVO BLOQUE) ⭐⭐⭐
+            $archivosGuardados = 0;
+            
+            if ($request->hasFile('archivos')) {
+                Log::info('Procesando archivos adjuntos...', [
+                    'cantidad' => count($request->file('archivos')),
+                ]);
+                
+                // Crear carpeta específica para este pago
+                $carpetaDestino = 'pagos/' . $pago->id;
+                
+                foreach ($request->file('archivos') as $index => $file) {
+                    if ($file->isValid()) {
+                        try {
+                            // Generar nombre único
+                            $nombreOriginal = $file->getClientOriginalName();
+                            $extension = $file->getClientOriginalExtension();
+                            $nombreArchivo = time() . '_' . uniqid() . '_' . $nombreOriginal;
+                            
+                            // Guardar archivo en storage/app/public/pagos/{id}/
+                            $path = $file->storeAs($carpetaDestino, $nombreArchivo, 'public');
+                            
+                            // Determinar tipo de archivo
+                            $tipo = $this->determinarTipoArchivo($extension);
+                            
+                            // Guardar registro en base de datos
+                            PagoArchivo::create([
+                                'pago_id' => $pago->id,
+                                'nombre' => $nombreOriginal,
+                                'alias' => $nombreArchivo,
+                                'ruta' => $path,
+                                'tipo' => $tipo,
+                                'tamanio' => $file->getSize(),
+                            ]);
+                            
+                            $archivosGuardados++;
+                            
+                            Log::info("✓ Archivo #{$index} guardado", [
+                                'pago_id' => $pago->id,
+                                'archivo' => $nombreOriginal,
+                                'ruta' => $path,
+                                'tipo' => $tipo,
+                                'tamanio' => $file->getSize(),
+                            ]);
+                            
+                        } catch (\Exception $e) {
+                            Log::error("Error al guardar archivo #{$index}:", [
+                                'archivo' => $nombreOriginal ?? 'desconocido',
+                                'error' => $e->getMessage(),
+                            ]);
+                            // No lanzar excepción, continuar con los demás archivos
+                        }
+                    }
+                }
+                
+                Log::info("✓ Total archivos guardados: {$archivosGuardados}");
+            }
 
             // Verificar si el préstamo está completado
             $pagosPendientes = Pago::where('prestamo_id', $prestamo->id)
-                                   ->where('estado', '!=', 'pagado')
-                                   ->count();
+                                ->where('estado', '!=', 'pagado')
+                                ->count();
 
             if ($pagosPendientes === 0) {
                 $prestamo->estado = 'completado';
@@ -270,21 +404,35 @@ class PagoController extends Controller
             }
 
             DB::commit();
-            Log::info('=== FIN REGISTRO EXITOSO DE PAGO ===');
+            Log::info('✓ Transacción confirmada (COMMIT)');
+            Log::info('=== FIN REGISTRO EXITOSO DE PAGO (ID: ' . $pago->id . ') ===');
+
+            // ⭐ Mensaje de éxito actualizado (incluye cantidad de archivos)
+            $mensaje = 'Pago registrado exitosamente';
+            if ($archivosGuardados > 0) {
+                $mensaje .= ". Se guardaron {$archivosGuardados} archivo(s).";
+            }
 
             return redirect()
                 ->route('admin.pagos.show', $pago->id)
-                ->with('success', 'Pago registrado exitosamente.');
+                ->with('success', $mensaje);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error al registrar pago: ' . $e->getMessage());
+            
+            Log::error('=== ERROR AL REGISTRAR PAGO ===');
+            Log::error('Mensaje: ' . $e->getMessage());
+            Log::error('Archivo: ' . $e->getFile());
+            Log::error('Línea: ' . $e->getLine());
+            Log::error('Request data:', $request->all());
+            Log::error('=== FIN ERROR ===');
             
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Error al registrar el pago: ' . $e->getMessage());
         }
     }
+
 
     /**
      * Ver detalle de un pago
@@ -298,18 +446,31 @@ class PagoController extends Controller
                 'prestamo.cliente',
                 'prestamo.inversionista',
                 'usuarioRegistro',
-                'usuarioModifico'
+                'usuarioModifico',
+                'archivos'  // ⭐ AGREGADO
             ])->findOrFail($id);
+
+            Log::info('✓ Pago encontrado:', [
+                'pago_id' => $pago->id,
+                'codigo' => $pago->codigo,
+                'estado' => $pago->estado,
+                'archivos_count' => $pago->archivos->count(),  // ⭐ LOG adicional
+            ]);
 
             return view('admin.pagos.show', compact('pago'));
 
-        } catch (\Exception $e) {
-            Log::error('Error al mostrar pago: ' . $e->getMessage());
-            
+        } catch (\Exception $e) {    // ✅ UN SOLO catch
+            Log::error('Error al mostrar pago:', [
+                'error' => $e->getMessage(),
+                'pago_id' => $id,
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+    
             return redirect()
                 ->route('admin.pagos.index')
-                ->with('error', 'Pago no encontrado.');
-        }
+                ->with('error', 'Error al cargar el pago: ' . $e->getMessage());
+}
     }
 
     /**
@@ -398,4 +559,219 @@ class PagoController extends Controller
     {
         //
     }
+
+
+// ⭐⭐⭐ PASO 3: AGREGAR ESTOS 3 MÉTODOS NUEVOS ⭐⭐⭐
+// Agregarlos AL FINAL de la clase PagoController, ANTES del último }
+
+    /**
+     * ⭐ NUEVO: Subir archivos a un pago
+     */
+    public function subirArchivos(Request $request, $pagoId)
+    {
+        Log::info('=== SUBIENDO ARCHIVOS A PAGO ===', [
+            'pago_id' => $pagoId,
+            'archivos_count' => $request->hasFile('archivos') ? count($request->file('archivos')) : 0,
+        ]);
+
+        // Validación
+        $request->validate([
+            'archivos' => 'required|array|max:10',
+            'archivos.*' => 'file|mimes:jpg,jpeg,png,pdf,doc,docx,xls,xlsx|max:5120',
+        ], [
+            'archivos.required' => 'Debe seleccionar al menos un archivo',
+            'archivos.max' => 'Puedes subir máximo 10 archivos',
+            'archivos.*.file' => 'Debes subir archivos válidos',
+            'archivos.*.mimes' => 'Solo se permiten archivos JPG, PNG, PDF, Word y Excel',
+            'archivos.*.max' => 'Cada archivo no puede superar los 5MB',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            // Buscar pago
+            $pago = Pago::findOrFail($pagoId);
+            Log::info('✓ Pago encontrado:', [
+                'pago_id' => $pago->id,
+                'codigo' => $pago->codigo,
+            ]);
+            
+            $archivosGuardados = 0;
+            
+            if ($request->hasFile('archivos')) {
+                // Crear carpeta específica para este pago
+                $carpetaDestino = 'pagos/' . $pago->id;
+                Log::info('Carpeta destino: ' . $carpetaDestino);
+                
+                foreach ($request->file('archivos') as $index => $file) {
+                    if ($file->isValid()) {
+                        try {
+                            // Generar nombre único
+                            $nombreOriginal = $file->getClientOriginalName();
+                            $extension = $file->getClientOriginalExtension();
+                            $nombreArchivo = time() . '_' . uniqid() . '_' . $nombreOriginal;
+                            
+                            // Guardar archivo en storage/app/public/pagos/{id}/
+                            $path = $file->storeAs($carpetaDestino, $nombreArchivo, 'public');
+                            
+                            // Determinar tipo de archivo
+                            $tipo = $this->determinarTipoArchivo($extension);
+                            
+                            // Guardar registro en base de datos
+                            PagoArchivo::create([
+                                'pago_id' => $pago->id,
+                                'nombre' => $nombreOriginal,
+                                'alias' => $nombreArchivo,
+                                'ruta' => $path,
+                                'tipo' => $tipo,
+                                'tamanio' => $file->getSize(),
+                            ]);
+                            
+                            $archivosGuardados++;
+                            
+                            Log::info("✓ Archivo #{$index} guardado", [
+                                'pago_id' => $pago->id,
+                                'archivo' => $nombreOriginal,
+                                'ruta' => $path,
+                                'tipo' => $tipo,
+                                'tamanio' => $file->getSize(),
+                            ]);
+                            
+                        } catch (\Exception $e) {
+                            Log::error("Error al guardar archivo #{$index}:", [
+                                'archivo' => $nombreOriginal ?? 'desconocido',
+                                'error' => $e->getMessage(),
+                            ]);
+                            // No lanzar excepción, continuar con los demás
+                        }
+                    }
+                }
+                
+                Log::info("✓ Total archivos guardados: {$archivosGuardados}");
+            }
+
+            DB::commit();
+            Log::info('✓ Transacción confirmada (COMMIT)');
+            Log::info('=== FIN SUBIDA DE ARCHIVOS ===');
+
+            return redirect()
+                ->route('admin.pagos.show', $pago->id)
+                ->with('success', "Se guardaron {$archivosGuardados} archivo(s) exitosamente");
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            DB::rollBack();
+            Log::error('Pago no encontrado: ' . $pagoId);
+            
+            return redirect()
+                ->route('admin.pagos.index')
+                ->with('error', 'Pago no encontrado.');
+                
+        } catch (\Exception $e) {
+            DB::rollBack();
+            
+            Log::error('=== ERROR AL SUBIR ARCHIVOS ===');
+            Log::error('Mensaje: ' . $e->getMessage());
+            Log::error('Archivo: ' . $e->getFile());
+            Log::error('Línea: ' . $e->getLine());
+            
+            return redirect()->back()
+                ->with('error', 'Error al subir archivos: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * ⭐ NUEVO: Eliminar archivo de un pago
+     */
+    public function eliminarArchivo($pagoId, $archivoId)
+    {
+        Log::info('=== ELIMINANDO ARCHIVO DE PAGO ===', [
+            'pago_id' => $pagoId,
+            'archivo_id' => $archivoId,
+        ]);
+
+        DB::beginTransaction();
+        try {
+            // Buscar pago
+            $pago = Pago::findOrFail($pagoId);
+            Log::info('✓ Pago encontrado:', [
+                'pago_id' => $pago->id,
+                'codigo' => $pago->codigo,
+            ]);
+            
+            // Buscar archivo que pertenezca a este pago
+            $archivo = PagoArchivo::where('pago_id', $pago->id)
+                ->where('id', $archivoId)
+                ->firstOrFail();
+            
+            Log::info('✓ Archivo encontrado:', [
+                'archivo_id' => $archivo->id,
+                'nombre' => $archivo->nombre,
+                'ruta' => $archivo->ruta,
+            ]);
+            
+            // Eliminar archivo físico del storage
+            if (Storage::disk('public')->exists($archivo->ruta)) {
+                Storage::disk('public')->delete($archivo->ruta);
+                Log::info('✓ Archivo físico eliminado: ' . $archivo->ruta);
+            } else {
+                Log::warning('⚠️ Archivo físico no existe: ' . $archivo->ruta);
+            }
+            
+            // Eliminar registro de la base de datos
+            $nombreArchivo = $archivo->nombre;
+            $archivo->delete();
+            Log::info('✓ Registro de archivo eliminado de BD');
+
+            DB::commit();
+            Log::info('✓ Transacción confirmada (COMMIT)');
+            Log::info('=== FIN ELIMINACIÓN DE ARCHIVO ===');
+
+            return redirect()
+                ->route('admin.pagos.show', $pago->id)
+                ->with('success', 'Archivo "' . $nombreArchivo . '" eliminado exitosamente');
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            DB::rollBack();
+            Log::error('Pago o archivo no encontrado:', [
+                'pago_id' => $pagoId,
+                'archivo_id' => $archivoId,
+            ]);
+            
+            return redirect()
+                ->route('admin.pagos.index')
+                ->with('error', 'Pago o archivo no encontrado.');
+                
+        } catch (\Exception $e) {
+            DB::rollBack();
+            
+            Log::error('=== ERROR AL ELIMINAR ARCHIVO ===');
+            Log::error('Mensaje: ' . $e->getMessage());
+            Log::error('Archivo: ' . $e->getFile());
+            Log::error('Línea: ' . $e->getLine());
+            
+            return redirect()->back()
+                ->with('error', 'Error al eliminar archivo: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * ⭐ MÉTODO AUXILIAR NUEVO
+     * Determinar tipo de archivo según extensión
+     */
+    private function determinarTipoArchivo($extension)
+    {
+        $tiposArchivo = [
+            'pdf' => 'pdf',
+            'doc' => 'word',
+            'docx' => 'word',
+            'xls' => 'excel',
+            'xlsx' => 'excel',
+            'jpg' => 'imagen',
+            'jpeg' => 'imagen',
+            'png' => 'imagen',
+        ];
+
+        return $tiposArchivo[strtolower($extension)] ?? 'otro';
+    }
+
+
 }

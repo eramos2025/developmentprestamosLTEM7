@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PrestamoArchivo;
 use App\Models\Cliente;
 use App\Models\Inversionista;
 use App\Models\Prestamo;
 use App\Models\TipoPrestamo;
+use App\Models\FrecuenciaPago;
 use App\Models\Catalogo;
 use App\Models\Pago;
 use Illuminate\Support\Facades\Auth;
@@ -14,6 +16,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 class PrestamoController extends Controller
 {
@@ -61,8 +64,6 @@ class PrestamoController extends Controller
         return view("admin.prestamos.create",compact('clientes','inversionistas','tiposPrestamo','frecuencias','metodo_calculo'));
 
     }
-
-
     public function createCalculadora()
     {
         // Limpiar archivos temporales de intentos anteriores
@@ -92,8 +93,6 @@ class PrestamoController extends Controller
         return view("admin.prestamos.create_prestamo",compact('clientes','inversionistas','tiposPrestamo','frecuencias','metodo_calculo'));
 
     }
-
-
     public function obtenerClienete($id){
 
          // Cargar cliente con sus archivos relacionados
@@ -109,7 +108,6 @@ class PrestamoController extends Controller
         //return view('admin.clientes.edit', compact('cliente'));
 
     }
-
     public function obtenerInversionista($id){
 
          // Cargar inversionista con sus archivos relacionados
@@ -131,7 +129,6 @@ class PrestamoController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-
     public function storeXXXXXXXX(Request $request)
     {
 
@@ -181,9 +178,11 @@ class PrestamoController extends Controller
         
     }
 
-
     public function store(Request $request)
     {
+
+        //$datos = $request->all();
+        //return response()->json($datos);
 
     // ⭐ LOG: Inicio del proceso
     Log::info('=== INICIO REGISTRO DE PRÉSTAMO ===');
@@ -199,6 +198,13 @@ class PrestamoController extends Controller
             'frecuencia_pago' => 'required|string|in:diario,semanal,quincenal,mensual,bimestral,trimestral,semestral,anual',
             'nro_total_cuotas' => 'required|integer|min:1',
             'fecha_desembolso' => 'required|date',
+            // Nuevos campos opcionales
+            'prioridad' => 'nullable|in:baja,media,alta,urgente',
+            'numero_partida_registral' => 'nullable|string|max:100',
+            'observaciones_generales' => 'nullable|string|max:1000',
+            // Archivos
+            'archivos' => 'nullable|array|max:10',
+            'archivos.*' => 'file|mimes:jpg,jpeg,png,pdf,doc,docx,xls,xlsx|max:5120',
         ], [
             'cliente_id.required' => 'Debe seleccionar un cliente',
             'inversionista_id.required' => 'Debe seleccionar un inversionista',
@@ -209,6 +215,11 @@ class PrestamoController extends Controller
             'frecuencia_pago.required' => 'La frecuencia de pago es obligatoria',
             'nro_total_cuotas.required' => 'El número de cuotas es obligatorio',
             'fecha_desembolso.required' => 'La fecha de desembolso es obligatoria',
+            // Mensajes para archivos
+            'archivos.max' => 'Puedes subir máximo 10 archivos.',
+            'archivos.*.file' => 'Debes subir archivos válidos.',
+            'archivos.*.mimes' => 'Solo se permiten archivos JPG, PNG, PDF, Word y Excel.',
+            'archivos.*.max' => 'Cada archivo no puede superar los 5MB.',
         ]);
 
         if ($validator->fails()) {
@@ -288,7 +299,22 @@ class PrestamoController extends Controller
                 'suma_cuotas' => $cuotaFija * $nroCuotas,
                 'suma_interes' => $totalInteres,
                 'estado' => 'pendiente', // Inicia como pendiente hasta aprobación
+                // Nuevos campos de aprobación
+                'usuario_registro_id' => Auth::id(),
+                'prioridad' => $request->prioridad ?? 'media',
+                'numero_partida_registral' => $request->numero_partida_registral,
+                'observaciones_generales' => $request->observaciones_generales,
             ]);
+
+            // AHORA generar el código con el ID
+            $anio = date('Y');
+            $mes = str_pad(date('m'), 2, '0', STR_PAD_LEFT);
+            
+            // Formato: AAAAMMID (con padding de 3 dígitos para el ID)
+            $prestamo->codigo = sprintf('PRE%s%s%03d', $anio, $mes, $prestamo->id);
+            
+            // Guardar de nuevo para actualizar el código
+            $prestamo->save();
 
             Log::info('✓ Préstamo creado exitosamente:', [
                 'prestamo_id' => $prestamo->id,
@@ -354,10 +380,56 @@ class PrestamoController extends Controller
 
             Log::info("✓ Pagos programados creados: {$pagosCreados}/{$nroCuotas}");
 
+
+            // ✅ PROCESAR ARCHIVOS MÚLTIPLES
+            $archivosGuardados = 0;
+            
+            if ($request->hasFile('archivos')) {
+                // Crear carpeta específica para este cliente
+                $carpetaDestino = 'prestamos/' . $prestamo->id;
+                
+                foreach ($request->file('archivos') as $file) {
+                    if ($file->isValid()) {
+                        // Generar nombre único
+                        $nombreOriginal = $file->getClientOriginalName();
+                        $extension = $file->getClientOriginalExtension();
+                        $nombreArchivo = time() . '_' . uniqid(). '_' . $nombreOriginal . '.' . $extension;
+                        
+                        // Guardar archivo en storage/app/public/clientes/{id}/
+                        $path = $file->storeAs($carpetaDestino, $nombreArchivo, 'public');
+                        
+                        // Guardar registro en base de datos
+                        PrestamoArchivo::create([
+                            'prestamo_id' => $prestamo->id,
+                            'nombre' => $nombreOriginal,
+                            'alias' => $nombreArchivo,
+                            'ruta' => $path,
+                        ]);
+                        
+                        $archivosGuardados++;
+                        
+                        Log::info('📎 Archivo guardado', [
+                            'prestamo_id' => $prestamo->id,
+                            'archivo' => $nombreOriginal,
+                            'ruta' => $path,
+                        ]);
+                    }
+                }
+            }
+
+
             DB::commit();
 
             Log::info('✓ Transacción confirmada (COMMIT)');
             Log::info('=== FIN REGISTRO EXITOSO DE PRÉSTAMO (ID: ' . $prestamo->id . ') ===');
+
+        // Mensaje de éxito
+        $mensaje = 'Prestamo guardado correctamente.';
+
+        if ($archivosGuardados > 0) {
+            $mensaje .= " Se guardaron {$archivosGuardados} archivo(s).";
+        }
+
 
             return redirect()
                 ->route('admin.prestamos.index', $prestamo->id)
@@ -381,6 +453,7 @@ class PrestamoController extends Controller
                 ->with('error', 'Error al crear el préstamo: ' . $e->getMessage())
                 ->withInput();
         }
+        
     }
 
     /**
@@ -393,10 +466,17 @@ class PrestamoController extends Controller
             'cliente',
             'inversionista',
             'tipoPrestamo',
+            'archivos',  // ✅ AGREGADO: Cargar archivos del préstamo
             'pagos' => function($query) {
                 $query->orderBy('nro_cuota', 'asc');
             }
         ])->findOrFail($id);
+
+        Log::info('Visualizando préstamo:', [
+            'prestamo_id' => $prestamo->id,
+            'estado' => $prestamo->estado,
+            'archivos_count' => $prestamo->archivos->count(),
+        ]);
 
         return view('admin.prestamos.show', compact('prestamo'));
     }
@@ -414,8 +494,12 @@ class PrestamoController extends Controller
             Log::info('Cargando formulario de edición para préstamo ID: ' . $id);
             
             // Buscar préstamo
-            $prestamo = Prestamo::with(['cliente', 'inversionista', 'tipoPrestamo'])
-                                ->findOrFail($id);
+            $prestamo = Prestamo::with([
+                'cliente', 
+                'inversionista', 
+                'tipoPrestamo',
+                'archivos'  // ✅ AGREGADO: Cargar archivos del préstamo
+                ])->findOrFail($id);
             
             Log::info('Préstamo encontrado:', [
                 'id' => $prestamo->id,
@@ -424,6 +508,7 @@ class PrestamoController extends Controller
             ]);
             
             // Verificar que esté en estado editable
+            /*
             if (!in_array($prestamo->estado, ['pendiente', 'activo'])) {
                 Log::warning('Intento de editar préstamo en estado no editable: ' . $prestamo->estado);
                 
@@ -431,11 +516,27 @@ class PrestamoController extends Controller
                     ->route('admin.prestamos.show', $prestamo->id)
                     ->with('error', 'No se puede editar un préstamo en estado: ' . $prestamo->estado);
             }
+            */
+            
+            // ⭐ NUEVA VALIDACIÓN: Verificar que el préstamo pueda ser editado
+            if (!$prestamo->puedeSerEditado()) {
+                Log::warning('Intento de editar préstamo no editable', [
+                    'prestamo_id' => $prestamo->id,
+                    'estado' => $prestamo->estado,
+                    'usuario_id' => Auth::id(),
+                ]);
+                
+                return redirect()
+                    ->route('admin.prestamos.show', $prestamo->id)
+                    ->with('error', $prestamo->mensaje_bloqueo_edicion);
+            }
+
             
             // Cargar datos para los selects
             $clientes = Cliente::orderBy('apellido')->get();
             $inversionistas = Inversionista::orderBy('apellido')->get();
             $tiposPrestamo = TipoPrestamo::all();
+            $frecuencias_pago = FrecuenciaPago::all();
             
             Log::info('Datos cargados:', [
                 'clientes' => $clientes->count(),
@@ -447,7 +548,8 @@ class PrestamoController extends Controller
                 'prestamo',
                 'clientes',
                 'inversionistas',
-                'tiposPrestamo'
+                'tiposPrestamo',
+                'frecuencias_pago'
             ));
             
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
@@ -477,12 +579,16 @@ class PrestamoController extends Controller
      */
     public function update(Request $request, $id)
     {
+
+        //$datos = $request->all();
+        //return response()->json($datos);
+
         // ⭐ LOG: Inicio del proceso
         Log::info('=== INICIO ACTUALIZACIÓN DE PRÉSTAMO ===');
         Log::info('Préstamo ID: ' . $id);
         Log::info('Datos recibidos:', $request->all());
 
-        // Validación
+        // ⭐⭐⭐ VALIDACIÓN COMPLETA (como en store) ⭐⭐⭐
         $validator = Validator::make($request->all(), [
             'cliente_id' => 'required|exists:clientes,id',
             'inversionista_id' => 'required|exists:inversionistas,id',
@@ -492,6 +598,16 @@ class PrestamoController extends Controller
             'frecuencia_pago' => 'required|string|in:diario,semanal,quincenal,mensual,bimestral,trimestral,semestral,anual',
             'nro_total_cuotas' => 'required|integer|min:1',
             'fecha_desembolso' => 'required|date',
+            // ✅ Campos opcionales adicionales
+            'prioridad' => 'nullable|in:baja,media,alta,urgente',
+            'numero_partida_registral' => 'nullable|string|max:100',
+            'observaciones_generales' => 'nullable|string|max:1000',
+            // ✅ Archivos
+            'archivos' => 'nullable|array|max:10',
+            'archivos.*' => 'file|mimes:jpg,jpeg,png,pdf,doc,docx,xls,xlsx|max:5120',
+            // ✅ Archivos a eliminar
+            'archivos_eliminar' => 'nullable|array',
+            'archivos_eliminar.*' => 'exists:prestamo_archivos,id',
         ], [
             'cliente_id.required' => 'Debe seleccionar un cliente',
             'inversionista_id.required' => 'Debe seleccionar un inversionista',
@@ -502,6 +618,11 @@ class PrestamoController extends Controller
             'frecuencia_pago.required' => 'La frecuencia de pago es obligatoria',
             'nro_total_cuotas.required' => 'El número de cuotas es obligatorio',
             'fecha_desembolso.required' => 'La fecha de desembolso es obligatoria',
+            // Mensajes para archivos
+            'archivos.max' => 'Puedes subir máximo 10 archivos.',
+            'archivos.*.file' => 'Debes subir archivos válidos.',
+            'archivos.*.mimes' => 'Solo se permiten archivos JPG, PNG, PDF, Word y Excel.',
+            'archivos.*.max' => 'Cada archivo no puede superar los 5MB.',
         ]);
 
         if ($validator->fails()) {
@@ -515,24 +636,29 @@ class PrestamoController extends Controller
 
         DB::beginTransaction();
         try {
-            // Buscar el préstamo
+            // ⭐⭐⭐ BUSCAR Y VALIDAR PRÉSTAMO ⭐⭐⭐
             Log::info('Buscando préstamo ID: ' . $id);
             $prestamo = Prestamo::findOrFail($id);
             
             Log::info('✓ Préstamo encontrado:', [
                 'id' => $prestamo->id,
+                'codigo' => $prestamo->codigo,
                 'estado_actual' => $prestamo->estado,
                 'monto_actual' => $prestamo->monto_prestamo,
             ]);
 
-            // ⭐ Verificar que el préstamo esté en estado editable
-            if (!in_array($prestamo->estado, ['pendiente', 'activo'])) {
-                Log::warning('Intento de editar préstamo en estado no editable: ' . $prestamo->estado);
+            // ⭐ VALIDACIÓN: Verificar que el préstamo pueda ser editado
+            if (!$prestamo->puedeSerEditado()) {
+                Log::warning('Intento de editar préstamo no editable', [
+                    'prestamo_id' => $prestamo->id,
+                    'estado' => $prestamo->estado,
+                    'usuario_id' => Auth::id(),
+                ]);
                 
                 DB::rollBack();
-                return redirect()->back()
-                    ->with('error', 'No se puede editar un préstamo en estado: ' . $prestamo->estado)
-                    ->withInput();
+                return redirect()
+                    ->route('admin.prestamos.show', $prestamo->id)
+                    ->with('error', $prestamo->mensaje_bloqueo_edicion);
             }
 
             // ⭐⭐⭐ DETECTAR SI SE MODIFICARON CAMPOS CRÍTICOS ⭐⭐⭐
@@ -579,7 +705,7 @@ class PrestamoController extends Controller
                 Log::info('⚠️ Solo se actualizarán datos básicos (sin regenerar pagos)');
             }
 
-            // Obtener el tipo de préstamo para cálculos
+            // ⭐⭐⭐ OBTENER TIPO DE PRÉSTAMO Y PREPARAR DATOS ⭐⭐⭐
             Log::info('Buscando tipo de préstamo ID: ' . $request->tipo_prestamo_id);
             $tipoPrestamo = TipoPrestamo::findOrFail($request->tipo_prestamo_id);
             
@@ -587,6 +713,8 @@ class PrestamoController extends Controller
                 'id' => $tipoPrestamo->id,
                 'nombre' => $tipoPrestamo->nombre ?? 'N/A',
                 'metodo_calculo' => $tipoPrestamo->metodo_calculo,
+                'tasa_anual' => $tipoPrestamo->tasa_anual,
+                'tasa_mensual' => $tipoPrestamo->tasa_mensual,
             ]);
             
             // Datos del préstamo
@@ -638,14 +766,20 @@ class PrestamoController extends Controller
 
             // ⭐⭐⭐ ELIMINAR Y REGENERAR PAGOS SOLO SI HAY CAMBIOS CRÍTICOS ⭐⭐⭐
             if ($camposCriticosCambiaron) {
-                // ELIMINAR PAGOS ANTIGUOS
+                // ELIMINAR PAGOS ANTIGUOS (solo los pendientes)
                 Log::info('Eliminando pagos programados antiguos...');
-                $pagosEliminados = Pago::where('prestamo_id', $prestamo->id)->count();
-                Pago::where('prestamo_id', $prestamo->id)->delete();
-                Log::info("✓ Pagos eliminados: {$pagosEliminados}");
+                $pagosEliminados = Pago::where('prestamo_id', $prestamo->id)
+                    ->where('estado', 'pendiente')  // Solo eliminar pendientes
+                    ->count();
+                
+                Pago::where('prestamo_id', $prestamo->id)
+                    ->where('estado', 'pendiente')
+                    ->delete();
+                
+                Log::info("✓ Pagos pendientes eliminados: {$pagosEliminados}");
             }
 
-            // Actualizar el préstamo
+            // ⭐⭐⭐ ACTUALIZAR EL PRÉSTAMO ⭐⭐⭐
             Log::info('Actualizando registro de préstamo en BD...');
             $prestamo->update([
                 'cliente_id' => $request->cliente_id,
@@ -663,12 +797,16 @@ class PrestamoController extends Controller
                 'monto_prestamo_total' => $montoTotal,
                 'suma_cuotas' => $cuotaFija * $nroCuotas,
                 'suma_interes' => $totalInteres,
-                'observaciones' => $request->observaciones,
+                // ✅ Campos adicionales opcionales
+                'prioridad' => $request->prioridad ?? $prestamo->prioridad,
+                'numero_partida_registral' => $request->numero_partida_registral,
+                'observaciones_generales' => $request->observaciones_generales,
                 // Mantener el estado actual (no cambiar)
             ]);
 
             Log::info('✓ Préstamo actualizado exitosamente:', [
                 'prestamo_id' => $prestamo->id,
+                'codigo' => $prestamo->codigo,
                 'monto_prestamo' => $prestamo->monto_prestamo,
                 'estado' => $prestamo->estado,
             ]);
@@ -736,18 +874,127 @@ class PrestamoController extends Controller
                 Log::info('✓ No se regeneraron pagos (no hubo cambios críticos)');
             }
 
+            // ⭐⭐⭐ PROCESAR ELIMINACIÓN DE ARCHIVOS ⭐⭐⭐
+            $archivosEliminados = 0;
+            
+            if ($request->has('archivos_eliminar') && is_array($request->archivos_eliminar)) {
+                Log::info('Procesando eliminación de archivos...', [
+                    'cantidad' => count($request->archivos_eliminar),
+                    'ids' => $request->archivos_eliminar,
+                ]);
+                
+                foreach ($request->archivos_eliminar as $archivoId) {
+                    try {
+                        $archivo = PrestamoArchivo::where('prestamo_id', $prestamo->id)
+                            ->where('id', $archivoId)
+                            ->first();
+                        
+                        if ($archivo) {
+                            // Eliminar archivo físico del storage
+                            if (Storage::disk('public')->exists($archivo->ruta)) {
+                                Storage::disk('public')->delete($archivo->ruta);
+                                Log::info('✓ Archivo físico eliminado: ' . $archivo->ruta);
+                            }
+                            
+                            // Eliminar registro de BD
+                            $archivo->delete();
+                            $archivosEliminados++;
+                            
+                            Log::info('✓ Registro de archivo eliminado', [
+                                'id' => $archivoId,
+                                'nombre' => $archivo->nombre,
+                            ]);
+                        }
+                    } catch (\Exception $e) {
+                        Log::error('Error al eliminar archivo:', [
+                            'archivo_id' => $archivoId,
+                            'error' => $e->getMessage(),
+                        ]);
+                        // No lanzar excepción, solo registrar el error
+                    }
+                }
+                
+                Log::info("✓ Total archivos eliminados: {$archivosEliminados}");
+            }
+
+            // ⭐⭐⭐ PROCESAR NUEVOS ARCHIVOS ⭐⭐⭐
+            $archivosGuardados = 0;
+            
+            if ($request->hasFile('archivos')) {
+                Log::info('Procesando nuevos archivos...', [
+                    'cantidad' => count($request->file('archivos')),
+                ]);
+                
+                // Crear carpeta específica para este préstamo
+                $carpetaDestino = 'prestamos/' . $prestamo->id;
+                
+                foreach ($request->file('archivos') as $file) {
+                    if ($file->isValid()) {
+                        try {
+                            // Generar nombre único
+                            $nombreOriginal = $file->getClientOriginalName();
+                            $extension = $file->getClientOriginalExtension();
+                            $nombreArchivo = time() . '_' . uniqid() . '_' . $nombreOriginal;
+                            
+                            // Guardar archivo en storage/app/public/prestamos/{id}/
+                            $path = $file->storeAs($carpetaDestino, $nombreArchivo, 'public');
+                            
+                            // Determinar tipo de archivo
+                            $tipo = $this->determinarTipoArchivo($extension);
+                            
+                            // Guardar registro en base de datos
+                            PrestamoArchivo::create([
+                                'prestamo_id' => $prestamo->id,
+                                'nombre' => $nombreOriginal,
+                                'alias' => $nombreArchivo,
+                                'ruta' => $path,
+                                'tipo' => $tipo,
+                                'tamanio' => $file->getSize(),
+                            ]);
+                            
+                            $archivosGuardados++;
+                            
+                            Log::info('✓ Archivo guardado', [
+                                'prestamo_id' => $prestamo->id,
+                                'archivo' => $nombreOriginal,
+                                'ruta' => $path,
+                                'tipo' => $tipo,
+                            ]);
+                        } catch (\Exception $e) {
+                            Log::error('Error al guardar archivo:', [
+                                'archivo' => $nombreOriginal ?? 'desconocido',
+                                'error' => $e->getMessage(),
+                            ]);
+                            // No lanzar excepción, solo registrar el error
+                        }
+                    }
+                }
+                
+                Log::info("✓ Total archivos nuevos guardados: {$archivosGuardados}");
+            }
+
+            // ⭐⭐⭐ COMMIT Y REDIRECCIÓN ⭐⭐⭐
             DB::commit();
             Log::info('✓ Transacción confirmada (COMMIT)');
             Log::info('=== FIN ACTUALIZACIÓN EXITOSA DE PRÉSTAMO (ID: ' . $prestamo->id . ') ===');
 
             // Mensaje de éxito personalizado
             $mensaje = 'Préstamo actualizado exitosamente';
+            
             if ($camposCriticosCambiaron) {
-                $mensaje .= '. Se regeneró la tabla de amortización.';
+                $mensaje .= '. Se regeneró la tabla de amortización';
+            }
+            
+            if ($archivosGuardados > 0) {
+                $mensaje .= ". Se guardaron {$archivosGuardados} archivo(s) nuevo(s)";
+            }
+            
+            if ($archivosEliminados > 0) {
+                $mensaje .= ". Se eliminaron {$archivosEliminados} archivo(s)";
             }
 
             return redirect()
-                ->route('admin.prestamos.index', $prestamo->id)
+                ->route('admin.prestamos.index')
                 ->with('success', $mensaje);
 
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
@@ -756,15 +1003,9 @@ class PrestamoController extends Controller
             Log::error('=== PRÉSTAMO NO ENCONTRADO ===');
             Log::error('ID buscado: ' . $id);
             
-            // return redirect()
-            //     ->route('admin.prestamos.index')
-            //     ->with('error', 'Préstamo no encontrado.');
-
             return redirect()
-                ->back()
-                ->withInput()
-                ->with('mensaje', 'Error al actualizar: ' . $e->getMessage())
-                ->with('icono', 'error');
+                ->route('admin.prestamos.index')
+                ->with('error', 'Préstamo no encontrado.');
                 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -773,6 +1014,9 @@ class PrestamoController extends Controller
             Log::error('Mensaje: ' . $e->getMessage());
             Log::error('Archivo: ' . $e->getFile());
             Log::error('Línea: ' . $e->getLine());
+            Log::error('Trace:', [
+                'trace' => $e->getTraceAsString()
+            ]);
             Log::error('Request data:', $request->all());
             Log::error('=== FIN ERROR ===');
             
@@ -780,9 +1024,25 @@ class PrestamoController extends Controller
                 ->with('error', 'Error al actualizar el préstamo: ' . $e->getMessage())
                 ->withInput();
         }
-    
+    }
 
+    /**
+     * Determinar tipo de archivo según extensión
+     */
+    private function determinarTipoArchivo($extension)
+    {
+        $tiposArchivo = [
+            'pdf' => 'pdf',
+            'doc' => 'word',
+            'docx' => 'word',
+            'xls' => 'excel',
+            'xlsx' => 'excel',
+            'jpg' => 'imagen',
+            'jpeg' => 'imagen',
+            'png' => 'imagen',
+        ];
 
+        return $tiposArchivo[strtolower($extension)] ?? 'default';
     }
 
     /**
@@ -942,7 +1202,7 @@ class PrestamoController extends Controller
             'monto_prestamo' => 'required|numeric|min:1',
             'tipo_prestamo_id' => 'required|exists:tipo_prestamos,id',
             'nro_cuotas' => 'required|integer|min:1',
-            'tasa_interes' => 'required|numeric|min:1',
+            'tasa_interes' => 'required|numeric|min:0.01',
             'frecuencia_pago' => 'required|string|in:diario,semanal,quincenal,mensual,bimestral,trimestral,semestral,anual',
             'fecha_desembolso'  => 'required|date', // ← AQUI
         ]);

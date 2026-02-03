@@ -509,17 +509,17 @@
                                 <a href="{{ asset('storage/' . $archivo->ruta) }}" 
                                    target="_blank" 
                                    class="btn btn-xs btn-primary"
-                                   style="font-size: 0.7rem; padding: 0.25rem 0.5rem;"
+                                   style="color: #fff !important; font-size: 0.7rem; padding: 0.25rem 0.5rem;"
                                    title="Ver archivo">
-                                    <i class="fas fa-eye"></i> Ver
+                                    <i class="fas fa-eye text-white"></i></i> Ver
                                 </a>
                                 
                                 <a href="{{ asset('storage/' . $archivo->ruta) }}" 
                                    download="{{ $archivo->nombre }}"
                                    class="btn btn-xs btn-success"
-                                   style="font-size: 0.7rem; padding: 0.25rem 0.5rem;"
+                                   style="color: #fff !important; font-size: 0.7rem; padding: 0.25rem 0.5rem;"
                                    title="Descargar">
-                                    <i class="fas fa-download"></i>
+                                    <i class="fas fa-download text-white"></i>
                                 </a>
                             </div>
                         </div>

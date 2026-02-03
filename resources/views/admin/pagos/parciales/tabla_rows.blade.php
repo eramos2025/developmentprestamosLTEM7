@@ -1,11 +1,13 @@
 {{-- Partial para las filas de la tabla (usado en carga inicial) --}}
 
 @forelse($pagos as $pago)
+
+ 
     <tr class="{{ $pago->esta_vencido && $pago->estado === 'pendiente' ? 'table-danger' : '' }}">
         <td><strong>#{{ $pago->id }}</strong></td>
         <td>
             <a href="{{ route('admin.prestamos.show', $pago->prestamo_id) }}" class="text-primary">
-                Préstamo #{{ $pago->prestamo_id }}
+                {{ $pago->prestamo->codigo }}
             </a>
         </td>
         <td>
@@ -53,13 +55,15 @@
                 <small class="text-danger"><i class="fas fa-exclamation-triangle"></i> Vencido</small>
             @endif
         </td>
+
         <td class="text-center">
-            <div class="btn-group">
+            {{-- <div class="btn-group d-flex justify-content-center gap-1">  --}}
+            <div class="d-flex justify-content-center gap-3">
                 {{-- Ver Detalle --}}
                 <a href="{{ route('admin.pagos.show', $pago->id) }}" 
                    class="btn btn-sm btn-info" 
                    title="Ver detalle">
-                    <i class="fas fa-eye"></i>
+                    <i class="fas fa-eye"></i> Ver
                 </a>
 
                 {{-- Registrar Pago --}}
@@ -67,14 +71,15 @@
                     <a href="{{ route('admin.pagos.create', [$pago->prestamo_id, $pago->id]) }}" 
                        class="btn btn-sm btn-success" 
                        title="Registrar pago">
-                        <i class="fas fa-dollar-sign"></i>
+                        <i class="fas fa-dollar-sign"></i> Pagar
                     </a>
                 @endif
 
                 {{-- Ver Comprobante --}}
                 @if($pago->estado === 'pagado')
                     <a href="{{ route('admin.pagos.comprobante', $pago->id) }}" 
-                       class="btn btn-sm btn-primary" 
+                       class="btn btn-sm btn-primary"
+                       style="min-width: 60px"
                        title="Ver comprobante"
                        target="_blank">
                         <i class="fas fa-file-invoice"></i>
@@ -82,7 +87,9 @@
                 @endif
             </div>
         </td>
+
     </tr>
+    
 @empty
     <tr>
         <td colspan="11" class="text-center text-muted py-4">

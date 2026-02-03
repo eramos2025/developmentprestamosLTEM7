@@ -111,6 +111,15 @@ class Pago extends Model
         return $this->belongsTo(User::class, 'usuario_pago_id');
     }
 
+    /**
+     * ⭐ NUEVA: Relación con archivos del pago
+     */
+    public function archivos()
+    {
+        return $this->hasMany(PagoArchivo::class, 'pago_id');
+    }
+    
+
     // ============================================
     // SCOPES
     // ============================================

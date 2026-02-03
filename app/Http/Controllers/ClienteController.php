@@ -57,7 +57,7 @@ public function store(Request $request)
         "apellido" => "required",
         "fecha_nacimiento" => "nullable|date",
         "genero" => "nullable",
-        "email" => "required|email",
+        "email" => "nullable|email",
         "telefono" => "required|numeric",
         "telefono_ref" => "nullable|numeric",
         "direccion" => "required",
@@ -139,7 +139,7 @@ public function store(Request $request)
         $mes = str_pad(date('m'), 2, '0', STR_PAD_LEFT);
         
         // Formato: AAAAMMID (con padding de 3 dígitos para el ID)
-        $cliente->codigo = sprintf('%s%s%03d', $anio, $mes, $cliente->id);
+        $cliente->codigo = sprintf('EMP%s%s%03d', $anio, $mes, $cliente->id);
         
         // Guardar de nuevo para actualizar el código
         $cliente->save();
@@ -283,7 +283,7 @@ public function update(Request $request, $id)
         "nro_documento" => "required",
         "nombre" => "required",
         "apellido" => "required",
-        "email" => "required|email",
+        "email" => "nullable|email",
         "telefono" => "required|numeric",
         "telefono_ref" => "nullable|numeric",
         "direccion" => "required",

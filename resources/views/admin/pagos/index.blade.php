@@ -626,7 +626,7 @@ const FiltrosModule = {
             <a href="/admin/pagos/${pago.id}" 
                class="btn btn-sm btn-info" 
                title="Ver detalle">
-                <i class="fas fa-eye"></i>
+                <i class="fas fa-eye"></i> Ver
             </a>
         `;
 
@@ -635,7 +635,7 @@ const FiltrosModule = {
                 <a href="/admin/prestamos/${pago.prestamo_id}/pagos/${pago.id}/create" 
                    class="btn btn-sm btn-success" 
                    title="Registrar pago">
-                    <i class="fas fa-dollar-sign"></i>
+                    <i class="fas fa-dollar-sign"></i> Pagar
                 </a>
             `;
         }
@@ -644,6 +644,7 @@ const FiltrosModule = {
             html += `
                 <a href="/admin/pagos/${pago.id}/comprobante" 
                    class="btn btn-sm btn-primary" 
+                   style="min-width: 60px"
                    title="Ver comprobante"
                    target="_blank">
                     <i class="fas fa-file-invoice"></i>

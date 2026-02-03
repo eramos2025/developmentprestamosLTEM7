@@ -191,88 +191,210 @@
     </div>
 </div>
 
-{{-- Información del Pago Realizado --}}
+{{-- ====================================================================
+    SISTEMA DE TABS
+==================================================================== --}}
 @if(in_array($pago->estado, ['pagado', 'exonerado']))
 <div class="row">
     <div class="col-md-12">
         <div class="card card-info">
-            <div class="card-header">
-                <h3 class="card-title"><i class="fas fa-check-circle"></i> Información del Pago Realizado</h3>
+            
+            {{-- ====== NAV TABS ====== --}}
+            <div class="card-header p-0">
+                <ul class="nav nav-tabs" id="pago-tabs" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link active" 
+                           id="tab-info-pago-tab" 
+                           data-toggle="tab" 
+                           href="#tab-info-pago" 
+                           role="tab">
+                            <i class="fas fa-check-circle"></i> Información del Pago Realizado
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" 
+                           id="tab-archivos-tab" 
+                           data-toggle="tab" 
+                           href="#tab-archivos" 
+                           role="tab">
+                            <i class="fas fa-paperclip"></i> Archivos Relacionados
+                            @if($pago->archivos && $pago->archivos->count() > 0)
+                                <span class="badge badge-success">{{ $pago->archivos->count() }}</span>
+                            @endif
+                        </a>
+                    </li>
+                </ul>
             </div>
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-3">
-                        <div class="info-box bg-success">
-                            <span class="info-box-icon"><i class="fas fa-money-bill"></i></span>
-                            <div class="info-box-content">
-                                <span class="info-box-text">Monto Pagado</span>
-                                <span class="info-box-number">S/ {{ number_format($pago->monto_pagado ?? 0, 2) }}</span>
+
+            {{-- ====== CONTENIDO DE LAS PESTAÑAS ====== --}}
+            <div class="tab-content p-3" id="pago-tabs-content">
+                
+                {{-- ===== TAB 1: INFORMACIÓN DEL PAGO REALIZADO ===== --}}
+                <div class="tab-pane fade show active" id="tab-info-pago" role="tabpanel">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="info-box bg-success">
+                                <span class="info-box-icon"><i class="fas fa-money-bill"></i></span>
+                                <div class="info-box-content">
+                                    <span class="info-box-text">Monto Pagado</span>
+                                    <span class="info-box-number">S/ {{ number_format($pago->monto_pagado ?? 0, 2) }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <div class="info-box bg-warning">
+                                <span class="info-box-icon"><i class="fas fa-exclamation-triangle"></i></span>
+                                <div class="info-box-content">
+                                    <span class="info-box-text">Monto Pendiente</span>
+                                    <span class="info-box-number">S/ {{ number_format($pago->monto_pendiente ?? 0, 2) }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <div class="info-box bg-info">
+                                <span class="info-box-icon"><i class="fas fa-calendar"></i></span>
+                                <div class="info-box-content">
+                                    <span class="info-box-text">Fecha de Pago</span>
+                                    <span class="info-box-number">{{ $pago->fecha_pagada ? $pago->fecha_pagada->format('d/m/Y') : '-' }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <div class="info-box bg-primary">
+                                <span class="info-box-icon"><i class="fas fa-credit-card"></i></span>
+                                <div class="info-box-content">
+                                    <span class="info-box-text">Método</span>
+                                    <span class="info-box-number text-sm">{{ ucfirst($pago->metodo_pago ?? 'N/A') }}</span>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="col-md-3">
-                        <div class="info-box bg-warning">
-                            <span class="info-box-icon"><i class="fas fa-exclamation-triangle"></i></span>
-                            <div class="info-box-content">
-                                <span class="info-box-text">Monto Pendiente</span>
-                                <span class="info-box-number">S/ {{ number_format($pago->monto_pendiente ?? 0, 2) }}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-md-3">
-                        <div class="info-box bg-info">
-                            <span class="info-box-icon"><i class="fas fa-calendar"></i></span>
-                            <div class="info-box-content">
-                                <span class="info-box-text">Fecha de Pago</span>
-                                <span class="info-box-number">{{ $pago->fecha_pagada ? $pago->fecha_pagada->format('d/m/Y') : '-' }}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-md-3">
-                        <div class="info-box bg-primary">
-                            <span class="info-box-icon"><i class="fas fa-credit-card"></i></span>
-                            <div class="info-box-content">
-                                <span class="info-box-text">Método</span>
-                                <span class="info-box-number text-sm">{{ ucfirst($pago->metodo_pago ?? 'N/A') }}</span>
-                            </div>
-                        </div>
-                    </div>
+                    <table class="table table-bordered">
+                        <tr>
+                            <th width="200">Tipo de Pago:</th>
+                            <td>
+                                <span class="badge badge-{{ $pago->tipo_pago === 'completo' ? 'success' : 'warning' }}">
+                                    {{ ucfirst($pago->tipo_pago ?? 'N/A') }}
+                                </span>
+                            </td>
+                        </tr>
+                        @if($pago->nro_comprobante)
+                        <tr>
+                            <th>Nro. Comprobante:</th>
+                            <td><strong>{{ $pago->nro_comprobante }}</strong></td>
+                        </tr>
+                        @endif
+                        @if($pago->observaciones)
+                        <tr>
+                            <th>Observaciones:</th>
+                            <td>{{ $pago->observaciones }}</td>
+                        </tr>
+                        @endif
+                        <tr>
+                            <th>Registrado por:</th>
+                            <td>{{ $pago->usuarioModifico->name ?? 'Sistema' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Fecha de Registro:</th>
+                            <td>{{ $pago->updated_at ? $pago->updated_at->format('d/m/Y H:i:s') : '-' }}</td>
+                        </tr>
+                    </table>
                 </div>
 
-                <table class="table table-bordered">
-                    <tr>
-                        <th width="200">Tipo de Pago:</th>
-                        <td>
-                            <span class="badge badge-{{ $pago->tipo_pago === 'completo' ? 'success' : 'warning' }}">
-                                {{ ucfirst($pago->tipo_pago ?? 'N/A') }}
-                            </span>
-                        </td>
-                    </tr>
-                    @if($pago->nro_comprobante)
-                    <tr>
-                        <th>Nro. Comprobante:</th>
-                        <td><strong>{{ $pago->nro_comprobante }}</strong></td>
-                    </tr>
+                {{-- ===== TAB 2: ARCHIVOS RELACIONADOS ===== --}}
+                <div class="tab-pane fade" id="tab-archivos" role="tabpanel">
+                    
+                    @if($pago->archivos && $pago->archivos->count() > 0)
+                        {{-- Grid de archivos --}}
+                        <div class="row">
+                            @foreach($pago->archivos as $archivo)
+                                <div class="col-md-3 col-sm-4 col-6 mb-3">
+                                    <div class="card h-100 shadow-sm">
+                                        @if($archivo->tipo === 'imagen')
+                                            {{-- Preview de imagen --}}
+                                            <img src="{{ asset('storage/' . $archivo->ruta) }}" 
+                                                 class="card-img-top" 
+                                                 style="height: 200px; object-fit: cover; cursor: pointer;"
+                                                 alt="{{ $archivo->nombre }}"
+                                                 onclick="verImagenCompleta('{{ asset('storage/' . $archivo->ruta) }}', '{{ $archivo->nombre }}')">
+                                        @else
+                                            {{-- Icono para documentos --}}
+                                            <div class="card-body text-center p-4">
+                                                <i class="{{ $archivo->icono }}" style="font-size: 4rem;"></i>
+                                            </div>
+                                        @endif
+                                        
+                                        <div class="card-footer bg-light">
+                                            <p class="mb-1 small text-truncate" title="{{ $archivo->nombre }}">
+                                                <strong>{{ $archivo->nombre }}</strong>
+                                            </p>
+                                            <p class="mb-2 text-muted small">
+                                                <i class="fas fa-hdd"></i> {{ $archivo->tamanio_formateado }}
+                                            </p>
+                                            
+                                            <div class="btn-group btn-block">
+                                                @if($archivo->tipo === 'imagen')
+                                                    <a href="{{ asset('storage/' . $archivo->ruta) }}" 
+                                                       class="btn btn-sm btn-info" 
+                                                       target="_blank"
+                                                       title="Ver">
+                                                        <i class="fas fa-eye"></i>
+                                                    </a>
+                                                @endif
+                                                
+                                                <a href="{{ asset('storage/' . $archivo->ruta) }}" 
+                                                   class="btn btn-sm btn-primary" 
+                                                   download="{{ $archivo->nombre }}"
+                                                   title="Descargar">
+                                                    <i class="fas fa-download"></i>
+                                                </a>
+                                                
+                                                @if($pago->estado === 'pagado')
+                                                <button type="button" 
+                                                        class="btn btn-sm btn-danger" 
+                                                        onclick="eliminarArchivo({{ $archivo->id }}, '{{ $archivo->nombre }}')"
+                                                        title="Eliminar">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        {{-- Botón para subir más archivos --}}
+                        @if($pago->estado === 'pagado')
+                        <div class="text-center mt-3">
+                            <button type="button" class="btn btn-success" data-toggle="modal" data-target="#modalSubirArchivos">
+                                <i class="fas fa-cloud-upload-alt"></i> Subir más archivos
+                            </button>
+                        </div>
+                        @endif
+                    @else
+                        {{-- No hay archivos --}}
+                        <div class="text-center p-5">
+                            <i class="fas fa-folder-open fa-4x text-muted mb-3"></i>
+                            <h5 class="text-muted">No hay archivos relacionados</h5>
+                            <p class="text-muted">Aún no se han subido archivos para este pago.</p>
+                            
+                            @if($pago->estado === 'pagado')
+                            <button type="button" class="btn btn-primary mt-3" data-toggle="modal" data-target="#modalSubirArchivos">
+                                <i class="fas fa-cloud-upload-alt"></i> Subir archivos
+                            </button>
+                            @endif
+                        </div>
                     @endif
-                    @if($pago->observaciones)
-                    <tr>
-                        <th>Observaciones:</th>
-                        <td>{{ $pago->observaciones }}</td>
-                    </tr>
-                    @endif
-                    <tr>
-                        <th>Registrado por:</th>
-                        <td>{{ $pago->usuarioModifico->name ?? 'Sistema' }}</td>
-                    </tr>
-                    <tr>
-                        <th>Fecha de Registro:</th>
-                        <td>{{ $pago->updated_at ? $pago->updated_at->format('d/m/Y H:i:s') : '-' }}</td>
-                    </tr>
-                </table>
-            </div>
+                    
+                </div>
+
+            </div> {{-- /tab-content --}}
         </div>
     </div>
 </div>
@@ -319,6 +441,53 @@
     </div>
 </div>
 
+{{-- Modal Subir Archivos --}}
+<div class="modal fade" id="modalSubirArchivos" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary">
+                <h5 class="modal-title"><i class="fas fa-cloud-upload-alt"></i> Subir Archivos</h5>
+                <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+            </div>
+            <form action="{{ route('admin.pagos.archivos.subir', $pago->id) }}" 
+                  method="POST" 
+                  enctype="multipart/form-data" 
+                  id="formSubirArchivos">
+                @csrf
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="archivos">Seleccionar archivos</label>
+                        <div class="custom-file">
+                            <input type="file" 
+                                   class="custom-file-input" 
+                                   id="archivos" 
+                                   name="archivos[]" 
+                                   multiple
+                                   accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx"
+                                   onchange="mostrarArchivosSeleccionados(this)">
+                            <label class="custom-file-label" for="archivos">Seleccionar archivos...</label>
+                        </div>
+                        <small class="form-text text-muted">
+                            Formatos permitidos: JPG, PNG, PDF, Word, Excel (máx. 5MB cada uno)
+                        </small>
+                    </div>
+                    
+                    {{-- Preview de archivos seleccionados --}}
+                    <div id="preview-archivos-modal" class="row mt-3"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                        <i class="fas fa-times"></i> Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-upload"></i> Subir Archivos
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 {{-- Modal Anular Pago --}}
 <div class="modal fade" id="modalAnular" tabindex="-1">
     <div class="modal-dialog">
@@ -348,8 +517,8 @@
                                   id="observacion" 
                                   class="form-control" 
                                   rows="3" 
-                                  placeholder="Ingrese el motivo de la anulación..."
-                                  required></textarea>
+                                  required
+                                  placeholder="Ingrese el motivo de la anulación..."></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -365,45 +534,239 @@
     </div>
 </div>
 
+{{-- Modal Ver Imagen Completa --}}
+<div class="modal fade" id="modalVerImagen" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header bg-dark">
+                <h5 class="modal-title text-white" id="modalVerImagenTitulo">
+                    <i class="fas fa-image"></i> Ver Imagen
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+            </div>
+            <div class="modal-body text-center p-0" style="background: #000;">
+                <img id="imagenCompleta" src="" alt="" style="max-width: 100%; max-height: 80vh;">
+            </div>
+        </div>
+    </div>
+</div>
+
 @stop
 
+{{-- ====================================================================
+    SECCIÓN CSS
+==================================================================== --}}
 @section('css')
 <style>
-    .info-box-number {
-        font-size: 1.5rem !important;
-        font-weight: bold !important;
-    }
-    
-    .badge-lg {
-        font-size: 1.2rem;
-        padding: 8px 15px;
-    }
-    
-    .table-borderless th {
-        font-weight: 600;
-    }
 
-    .card {
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
+/* ===============================
+   TABS – ESTILO ADMINLTE MODERNO
+================================ */
+
+/* Contenedor del header */
+.card-info .card-header {
+    background: linear-gradient(135deg, #17a2b8, #138496);
+}
+
+/* Barra de tabs */
+.card-info .nav-tabs {
+    border-bottom: none;
+    padding: 6px 6px 0 6px;
+}
+
+/* Tabs normales */
+.card-info .nav-tabs .nav-link {
+    color: rgba(255,255,255,0.9);
+    background-color: rgba(255,255,255,0.15);
+    border: none;
+    margin-right: 6px;
+    border-radius: 6px 6px 0 0;
+    padding: 10px 18px;
+    font-weight: 500;
+    transition: all 0.25s ease;
+}
+
+/* Hover */
+.card-info .nav-tabs .nav-link:hover {
+    background-color: rgba(255,255,255,0.25);
+    color: #ffffff;
+}
+
+/* TAB ACTIVO */
+.card-info .nav-tabs .nav-link.active {
+    background-color: #ffffff;
+    color: #138496;
+    font-weight: 600;
+    box-shadow: 0 -2px 6px rgba(0,0,0,0.12);
+}
+
+/* Badge dentro del tab */
+.card-info .nav-tabs .nav-link .badge {
+    margin-left: 6px;
+}
+
+/* Contenido del tab */
+.card-info .tab-content {
+    background-color: #ffffff;
+    border: 1px solid #17a2b8;
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+}
+
+
+/* Estilos para las cards de archivos */
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 6px 12px rgba(0,0,0,0.15) !important;
+}
+
+/* Cursor pointer para imágenes */
+img[onclick] {
+    cursor: pointer;
+}
+
+/* Hover effect en botones */
+.btn-group .btn {
+    transition: all 0.2s ease;
+}
+
+.btn-group .btn:hover {
+    transform: scale(1.05);
+}
 </style>
 @stop
 
+{{-- ====================================================================
+    SECCIÓN JAVASCRIPT
+==================================================================== --}}
 @section('js')
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
 <script>
-$(document).ready(function() {
-    // Confirmación adicional al enviar el formulario de anulación
-    $('#modalAnular form').on('submit', function(e) {
-        const observacion = $('#observacion').val().trim();
+/**
+ * Ver imagen en tamaño completo
+ */
+function verImagenCompleta(url, nombre) {
+    $('#imagenCompleta').attr('src', url);
+    $('#modalVerImagenTitulo').html('<i class="fas fa-image"></i> ' + nombre);
+    $('#modalVerImagen').modal('show');
+}
+
+/**
+ * Mostrar archivos seleccionados en modal
+ */
+function mostrarArchivosSeleccionados(input) {
+    const preview = document.getElementById('preview-archivos-modal');
+    const files = input.files;
+    const label = input.nextElementSibling;
+    
+    if (files.length === 0) {
+        preview.innerHTML = '';
+        label.textContent = 'Seleccionar archivos...';
+        return;
+    }
+    
+    // Actualizar label
+    label.textContent = files.length + ' archivo(s) seleccionado(s)';
+    
+    // Limpiar preview
+    preview.innerHTML = '';
+    
+    // Crear preview para cada archivo
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const size = (file.size / 1024 / 1024).toFixed(2);
         
-        if (!observacion) {
-            e.preventDefault();
-            alert('Debe ingresar el motivo de la anulación');
-            return false;
+        const col = document.createElement('div');
+        col.className = 'col-md-2 col-sm-4 col-6 mb-3';
+        
+        if (file.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                col.innerHTML = `
+                    <div class="card h-100">
+                        <img src="${e.target.result}" class="card-img-top" style="height: 100px; object-fit: cover;">
+                        <div class="card-body p-2">
+                            <p class="mb-1 small text-truncate" title="${file.name}">
+                                <i class="fas fa-image text-info"></i> ${file.name}
+                            </p>
+                            <p class="mb-0 text-muted" style="font-size: 0.7rem;">
+                                ${size} MB
+                            </p>
+                        </div>
+                    </div>
+                `;
+            };
+            reader.readAsDataURL(file);
+        } else {
+            let icon = 'fa-file text-secondary';
+            if (file.type === 'application/pdf') {
+                icon = 'fa-file-pdf text-danger';
+            } else if (file.type.includes('word')) {
+                icon = 'fa-file-word text-primary';
+            } else if (file.type.includes('excel')) {
+                icon = 'fa-file-excel text-success';
+            }
+            
+            col.innerHTML = `
+                <div class="card h-100">
+                    <div class="card-body text-center p-3">
+                        <i class="fas ${icon}" style="font-size: 3rem;"></i>
+                        <p class="mb-1 small text-truncate mt-2" title="${file.name}">
+                            ${file.name}
+                        </p>
+                        <p class="mb-0 text-muted" style="font-size: 0.7rem;">
+                            ${size} MB
+                        </p>
+                    </div>
+                </div>
+            `;
         }
         
-        return confirm('¿Está completamente seguro de anular este pago?');
+        preview.appendChild(col);
+    }
+}
+
+/**
+ * Eliminar archivo
+ */
+function eliminarArchivo(archivoId, nombreArchivo) {
+    Swal.fire({
+        title: '¿Eliminar archivo?',
+        html: `¿Está seguro de eliminar el archivo <strong>${nombreArchivo}</strong>?<br>Esta acción no se puede deshacer.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: '<i class="fas fa-trash"></i> Sí, eliminar',
+        cancelButtonText: '<i class="fas fa-times"></i> Cancelar'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Crear formulario y enviarlo
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = `/admin/pagos/{{ $pago->id }}/archivos/${archivoId}`;
+            
+            const csrfToken = document.createElement('input');
+            csrfToken.type = 'hidden';
+            csrfToken.name = '_token';
+            csrfToken.value = '{{ csrf_token() }}';
+            
+            const methodField = document.createElement('input');
+            methodField.type = 'hidden';
+            methodField.name = '_method';
+            methodField.value = 'DELETE';
+            
+            form.appendChild(csrfToken);
+            form.appendChild(methodField);
+            document.body.appendChild(form);
+            form.submit();
+        }
     });
-});
+}
 </script>
 @stop

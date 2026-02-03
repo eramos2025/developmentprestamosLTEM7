@@ -23,7 +23,7 @@ return new class extends Migration
             $table->string('apellido',200);
             $table->date('fecha_nacimiento')->nullable();  // no considerado para esta version
             $table->string('genero',10)->nullable(); // no considerado para esta version
-            $table->string('email',200);
+            $table->string('email',200)->nullable(); // no considerado para esta version
             $table->string('telefono',20);
             $table->string('telefono_ref',20)->nullable();
             $table->text('direccion');

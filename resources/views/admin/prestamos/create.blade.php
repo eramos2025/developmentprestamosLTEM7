@@ -7,8 +7,40 @@
 @section('content')
 
 {{-- <form action="{{ url('admin/prestamos/create') }}" method="POST" enctype="multipart/form-data">  --}}
-    <form action="{{ route('admin.prestamos.store') }}" method="POST">
+    <form action="{{ route('admin.prestamos.store') }}" method="POST" id="form-prestamo" enctype="multipart/form-data">
     @csrf
+
+    <div class="card-body">
+
+    {{-- ====== NAV TABS ====== --}}
+    <ul class="nav nav-tabs" id="prestamo-tabs" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" id="tab-datos-tab" data-toggle="tab" href="#tab-datos" role="tab">
+                <i class="fas fa-file-invoice-dollar"></i> Datos del Préstamo
+            </a>
+        </li>
+
+        <li class="nav-item">
+            <a class="nav-link" id="tab-partida-tab" data-toggle="tab" href="#tab-partida" role="tab">
+                <i class="fas fa-file-contract"></i> Partida Registral
+                <small class="text-muted">(opcional)</small>
+            </a>
+        </li>
+
+        <li class="nav-item">
+            {{-- <a class="nav-link disabled" id="tab-archivos-tab" style="cursor: not-allowed; opacity: 0.5;"> --}}
+            <a class="nav-link" id="tab-archivos-tab" data-toggle="tab" href="#tab-archivos" role="tab">
+                <i class="fas fa-cloud-upload-alt"></i> Archivos Relacionados
+                <small class="text-muted">(después de crear)</small>
+            </a>
+        </li>
+    </ul>
+
+    {{-- ====== CONTENIDO DE LAS PESTAÑAS ====== --}}
+    <div class="tab-content mt-3" id="prestamo-tabs-content">
+        {{-- ===== TAB 1: DATOS DEL PRÉSTAMO ===== --}}
+        <div class="tab-pane fade show active" id="tab-datos" role="tabpanel">
+
 
     {{-- Card: Datos del Cliente e Inversionista --}}
     <div class="row">
@@ -265,9 +297,9 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label for="observaciones">Observaciones</label>
-                                <textarea class="form-control" name="observaciones" 
-                                        id="observaciones" rows="2"
+                                <label for="observaciones_generales">Observaciones</label>
+                                <textarea class="form-control" name="observaciones_generales" 
+                                        id="observaciones_generales" rows="2"
                                         placeholder="Ingrese observaciones adicionales..."></textarea>
                             </div>
                         </div>
@@ -295,6 +327,8 @@
                                 <i class="fas fa-calculator"></i> Calcular Préstamo
                             </button>
                         </div>
+
+
                     </div>
 
 
@@ -415,7 +449,88 @@
         </div>
     </div>
 
-    {{-- Botones de Acción --}}
+        </div> {{-- /tab-pane tab-datos --}}
+
+        {{-- ===== TAB 2: PARTIDA REGISTRAL ===== --}}
+        <div class="tab-pane fade" id="tab-partida" role="tabpanel">
+            
+            <div class="card card-info">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <i class="fas fa-file-contract"></i> Información de Partida Registral
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i> 
+                        <strong>Nota:</strong> Puede registrar la partida registral ahora o agregarla después desde la opción de editar.
+                    </div>
+
+                    <div class="row">
+                        {{-- Número de Partida Registral --}}
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="numero_partida_registral">
+                                    <i class="fas fa-hashtag"></i> Número de Partida Registral
+                                </label>
+                                <div class="input-group">
+                                    <div class="input-group-prepend">
+                                        <span class="input-group-text"><i class="fas fa-file-alt"></i></span>
+                                    </div>
+                                    <input type="text" 
+                                           name="numero_partida_registral" 
+                                           id="numero_partida_registral" 
+                                           class="form-control @error('numero_partida_registral') is-invalid @enderror"
+                                           value="{{ old('numero_partida_registral') }}"
+                                           placeholder="Ej: 12345678"
+                                           maxlength="100">
+                                </div>
+                                @error('numero_partida_registral')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                                <small class="form-text text-muted">
+                                    Número de partida registral (opcional)
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div> {{-- /tab-pane tab-partida --}}
+
+        {{-- ===== TAB 3: ARCHIVOS  ===== --}}
+        <div class="tab-pane fade" id="tab-archivos" role="tabpanel" aria-labelledby="tab-archivos-tab">
+            <div class="form-group">
+                <label for="archivos">Archivos Relacionados</label>
+                
+                {{-- Botón personalizado para subir --}}
+                <div class="text-center p-4 border rounded" 
+                    style="background: #f8f9fa; cursor: pointer;"
+                    onclick="document.getElementById('archivos').click()">
+                    <i class="fas fa-cloud-upload-alt fa-3x text-primary mb-2"></i>
+                    <p class="mb-0">Haz clic aquí para seleccionar archivos</p>
+                    <small class="text-muted">JPG, PNG, PDF (máx. 5MB cada uno)</small>
+                </div>
+                
+                <input type="file" 
+                    class="d-none" 
+                    id="archivos" 
+                    name="archivos[]" 
+                    multiple
+                    accept=".jpg,.jpeg,.png,.pdf"
+                    onchange="mostrarArchivosConPreview(this)">
+                
+                {{-- Preview de archivos --}}
+                <div id="preview-archivos" class="row mt-3"></div>
+            </div>
+        </div>
+
+
+        </div> {{-- /tab-content --}}
+    </div> {{-- /card-body --}}
+
+        {{-- Botones de Acción --}}
     <div class="row">
         <div class="col-md-12">
             <div class="card">
@@ -432,6 +547,7 @@
             </div>
         </div>
     </div>
+
 </form>
 
 @stop
@@ -733,7 +849,8 @@
                 //const fechaDesembolsoString = $('#fecha_prestamo').val();
                 //const fechaDesembolso = new Date(fechaDesembolsoString);
 
-                const observaciones = $('#observaciones').val();
+                //const observaciones = $('#observaciones').val();
+                //const numero_partida_registral = $('#numero_partida_registral').val();
 
                 if (!montoPrestamo || montoPrestamo <= 0) {
                     toastr.warning('Ingrese un monto válido', 'Validación');
@@ -1343,7 +1460,64 @@
             });
 
         });
-        
+
+
+
+        /* ============================================================
+        FUNCIONES PARA MANEJAR CARGA DE ARCHIVOS - NUEVA FUNCIONALIDAD
+        ============================================================ */
+
+        function mostrarArchivosConPreview(input) {
+            const preview = document.getElementById('preview-archivos');
+            const files = input.files;
+            
+            if (files.length === 0) {
+                preview.innerHTML = '';
+                return;
+            }
+            
+            preview.innerHTML = '';
+            
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const size = (file.size / 1024 / 1024).toFixed(2);
+                
+                const col = document.createElement('div');
+                col.className = 'col-md-2 col-sm-4 col-6 mb-3'; // Más columnas = más pequeño
+                
+                // Si es imagen, mostrar preview
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        col.innerHTML = `
+                            <div class="card preview-card-small h-100">
+                                <img src="${e.target.result}" class="card-img-top" style="height: 100px; object-fit: cover;">
+                                <div class="card-body p-2">
+                                    <p class="mb-1 small text-truncate" style="font-size: 0.75rem;" title="${file.name}">${file.name}</p>
+                                    <p class="mb-0 text-muted" style="font-size: 0.7rem;">${size} MB</p>
+                                </div>
+                            </div>
+                        `;
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    // Si es PDF u otro
+                    const icon = file.type === 'application/pdf' ? 'fa-file-pdf text-danger' : 'fa-file text-secondary';
+                    col.innerHTML = `
+                        <div class="card preview-card-small h-100">
+                            <div class="card-body text-center p-2">
+                                <i class="fas ${icon}" style="font-size: 2.5rem;"></i>
+                                <p class="mb-1 small text-truncate mt-2" style="font-size: 0.75rem;" title="${file.name}">${file.name}</p>
+                                <p class="mb-0 text-muted" style="font-size: 0.7rem;">${size} MB</p>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                preview.appendChild(col);
+            }
+        }
+
         // ============================================
         // FUNCIONES GLOBALES (compatibilidad)
         // ============================================

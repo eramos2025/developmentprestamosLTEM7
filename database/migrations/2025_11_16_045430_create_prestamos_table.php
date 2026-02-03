@@ -14,6 +14,9 @@ return new class extends Migration
         Schema::create('prestamos', function (Blueprint $table) {
             $table->id();
 
+            // ✅ CÓDIGO AUTOMÁTICO - Se generará mediante trigger
+            $table->string('codigo', 20)->unique()->nullable();
+
             // Relaciones
             $table->unsignedBigInteger('cliente_id'); 
             $table->unsignedBigInteger('tipo_prestamo_id');

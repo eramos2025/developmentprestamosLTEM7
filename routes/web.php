@@ -224,6 +224,17 @@ Route::delete('/admin/prestamos/{id}',
            [App\Http\Controllers\PrestamoController::class, 'destroy'])->name('admin.prestamos.destroy')->middleware('auth');
 
 
+// Rutas de archivos del préstamo
+Route::post('admin/prestamos/archivos/{prestamo}/store', [App\Http\Controllers\PrestamoArchivoController::class, 'store'])
+    ->name('admin.prestamos.archivos.store');
+    
+Route::get('admin/prestamos/archivos/{archivo}/download', [App\Http\Controllers\PrestamoArchivoController::class, 'download'])
+    ->name('admin.prestamos.archivos.download');
+    
+Route::delete('admin/prestamos/archivos/{archivo}', [App\Http\Controllers\PrestamoArchivoController::class, 'destroy'])
+    ->name('admin.prestamos.archivos.destroy');
+
+
 //=========================================================================================
 // RUTAS MODULO :: Pagos ::
 // Lista de pagos (con filtros AJAX)
@@ -272,3 +283,49 @@ Route::post('/admin/pagos/{id}/anular',
     [App\Http\Controllers\PagoController::class, 'anular'])
     ->name('admin.pagos.anular')
     ->middleware('auth');
+
+//%%%%%%%%%%%%%%%%%%
+
+Route::post('admin/pagos/{pago}/archivos', 
+    [App\Http\Controllers\PagoController::class, 'subirArchivos'])
+    ->name('admin.pagos.archivos.subir');
+
+Route::delete('admin/pagos/{pago}/archivos/{archivo}', 
+    [App\Http\Controllers\PagoController::class, 'eliminarArchivo'])
+    ->name('admin.pagos.archivos.eliminar');
+
+//=========================================================================================
+// ⭐ RUTAS MÓDULO :: Aprobaciones de Préstamos ::
+Route::prefix('admin/aprobaciones')->name('admin.aprobaciones.')->middleware('auth')->group(function () {
+    // Lista de préstamos pendientes de aprobación
+    Route::get('/', [App\Http\Controllers\AprobacionPrestamoController::class, 'index'])
+        ->name('index');
+    
+    // Ver detalle para aprobación
+    Route::get('/{id}', [App\Http\Controllers\AprobacionPrestamoController::class, 'show'])
+        ->name('show');
+    
+    // Asignar préstamo a un usuario
+    Route::post('/{id}/asignar', [App\Http\Controllers\AprobacionPrestamoController::class, 'asignar'])
+        ->name('asignar');
+    
+    // Aprobar préstamo
+    Route::post('/{id}/aprobar', [App\Http\Controllers\AprobacionPrestamoController::class, 'aprobar'])
+        ->name('aprobar');
+    
+    // Rechazar préstamo
+    Route::post('/{id}/rechazar', [App\Http\Controllers\AprobacionPrestamoController::class, 'rechazar'])
+        ->name('rechazar');
+    
+    // Cambiar prioridad
+    Route::post('/{id}/prioridad', [App\Http\Controllers\AprobacionPrestamoController::class, 'cambiarPrioridad'])
+        ->name('cambiar-prioridad');
+    
+    // Historial de aprobaciones
+    Route::get('/historial/todos', [App\Http\Controllers\AprobacionPrestamoController::class, 'historial'])
+        ->name('historial');
+    
+    // Mis préstamos asignados
+    Route::get('/mis/asignados', [App\Http\Controllers\AprobacionPrestamoController::class, 'misAsignados'])
+        ->name('mis-asignados');
+});

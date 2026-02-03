@@ -14,6 +14,9 @@ return new class extends Migration
         Schema::create('pagos', function (Blueprint $table) {
             $table->id();
             
+            // ✅ CÓDIGO AUTOMÁTICO - Se generará mediante trigger
+            $table->string('codigo', 20)->unique()->nullable();
+
             // Relación principal con préstamo
             $table->unsignedBigInteger('prestamo_id');
 

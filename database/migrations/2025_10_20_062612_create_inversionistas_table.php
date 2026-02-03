@@ -21,7 +21,7 @@ return new class extends Migration
             $table->string('nombre',200);
             $table->string('apellido',200);
             $table->string('estado_civil',20)->nullable();
-            $table->string('email',200);
+            $table->string('email',200)->nullable();
             $table->string('telefono',20);
             $table->string('telefono_ref',20)->nullable();
             $table->text('direccion');

@@ -421,6 +421,16 @@ return [
             ],    
         ],
         [
+            'text' => 'Aprobaciones',
+            'icon' => 'fas fa-network-wired',
+            'submenu' => [
+                [
+                    'text' => 'Listado',
+                    'url' => 'admin/aprobaciones',
+                ],
+            ],    
+        ],
+        [
             'text' => 'Calculadora',
             'url' => 'admin/prestamos/calculadora',
             'icon' => 'fas fa-calculator',

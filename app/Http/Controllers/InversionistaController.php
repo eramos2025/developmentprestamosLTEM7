@@ -54,7 +54,7 @@ class InversionistaController extends Controller
             // Contacto
             'telefono' => 'required|numeric|digits_between:7,15',
             'telefono_ref' => 'nullable|numeric|digits_between:7,15',
-            'email' => 'required|email|max:150|unique:inversionistas,email',
+            'email' => 'nullable|email|max:150|unique:inversionistas,email',
             
             // Ubicación
             'direccion' => 'required|string|max:255',
@@ -171,7 +171,7 @@ class InversionistaController extends Controller
             $mes = str_pad(date('m'), 2, '0', STR_PAD_LEFT);
             
             // Formato: AAAAMMID (con padding de 3 dígitos para el ID)
-            $inversionista->codigo = sprintf('%s%s%03d', $anio, $mes, $inversionista->id);
+            $inversionista->codigo = sprintf('INV%s%s%03d', $anio, $mes, $inversionista->id);
             
             // Guardar de nuevo para actualizar el código
             $inversionista->save();
@@ -373,7 +373,7 @@ class InversionistaController extends Controller
         // Contacto
         'telefono' => 'required|numeric|digits_between:7,15',
         'telefono_ref' => 'nullable|numeric|digits_between:7,15',
-        'email' => 'required|email|max:150|unique:inversionistas,email,' . $id,
+        'email' => 'nullable|email|max:150|unique:inversionistas,email,' . $id,
         
         // Ubicación
         'direccion' => 'required|string|max:255',
